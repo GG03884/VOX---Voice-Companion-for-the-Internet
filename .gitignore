@@ -21,3 +21,6 @@ Thumbs.db
 
 # Local-only notes (not published)
 docs/
+
+# Release artifacts
+release/
