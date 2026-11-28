@@ -65,8 +65,6 @@ const result = await model.generateContent(prompt);
 const source = result.response.inferenceSource; // 'ON_DEVICE' | 'IN_CLOUD'
 ```
 
-More detail on the Firebase setup is in [docs/FIREBASE_IMPLEMENTATION.md](docs/FIREBASE_IMPLEMENTATION.md).
-
 ## Tech stack
 
 | Area | Technology |
