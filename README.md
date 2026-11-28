@@ -1,130 +1,163 @@
-# VOX — Your Voice Companion for the Internet
+# VOX: Voice Companion for the Internet
 
-> **Tagline:** The internet, hands-free.  
-> Built for the Google Firebase **#BuildHybridAI** Hackathon 2026.
+VOX is a Chrome extension that lives in the browser's side panel and lets you talk to the page you're reading. Ask it a question out loud, have it explain a difficult paragraph, get a quick summary, or let it quiz you on what you just read. Answers are spoken back to you, so you can keep your eyes on the page.
 
-VOX is a voice-first Chrome extension that turns any webpage into an interactive, spoken learning session. Powered by **Firebase AI Logic Hybrid Inference**, VOX runs AI models locally on your machine via Chrome built-in Gemini Nano when supported, and automatically routes to Google Cloud Gemini when needed.
+When Chrome's built-in Gemini Nano model is available, VOX answers on your own device. Otherwise it falls back to Gemini in the cloud through Firebase AI Logic. Every answer is labelled with where it was generated.
 
----
+## Features
 
-## Architecture Overview
+**Talk to any page**
+- Push-to-talk voice input with a live transcript you can edit before sending
+- A text box for when you'd rather type
+- Answers read aloud, with Stop and Replay buttons on every response
 
-```mermaid
-flowchart TD
-    User([User Voice or Text]) --> VC[Voice Composer]
-    VC -->|Web Speech API| Panel[VOX Side Panel UI]
-    Tab[Active Webpage] -->|Content Script| PE[Page Context Extractor]
-    PE -->|Untrusted Reference| CS[Conversation & Prompt Builder]
-    Panel --> CS
-    CS -->|Single-Turn Structured Prompt| FAL[Firebase AI Logic Web SDK]
-    
-    subgraph HybridInference [Firebase AI Logic Hybrid Routing]
-        FAL -->|Check Local Availability| Mode{InferenceMode: PREFER_ON_DEVICE}
-        Mode -->|Gemini Nano Ready| LocalAI[On-Device Gemini Nano]
-        Mode -->|Unavailable or Fallback| CloudAI[Google Cloud Gemini API]
-    end
-    
-    LocalAI --> Metadata[Response + InferenceSource Metadata]
-    CloudAI --> Metadata
-    Metadata --> Display[UI Response & Source Indicator]
-    Display -->|SpeechSynthesis| Audio[Browser Text-to-Speech Audio]
+**Answers grounded in the page**
+- Click *Sync Page* to pull in the readable text of the current tab. Menus, headers, footers, scripts and ads are stripped out.
+- VOX answers from that text and tells you when something isn't covered on the page
+- For pages Chrome won't let extensions read (`chrome://` pages, PDFs, the Chrome Web Store), you can paste the text in manually
+
+**Learning actions**
+- *Teach me this page*: an overview followed by the key concepts in plain language
+- *2-minute overview*: a short summary that works well when listened to
+- *Explain simply*: the main idea for someone new to the topic
+- *Key takeaways*: 3 to 5 practical points
+- *Explain a term*: a definition of any word or phrase in the context of the page
+- *Quiz me*: one question at a time; answer by voice or text and get feedback on whether you were right
+
+**Clear about where answers come from**
+- Each response is labelled On-Device, In Cloud, or Unknown (when the SDK doesn't report it), along with the reason and the response time
+- A status bar shows whether AI, microphone, audio and network are available
+- In Settings you can choose an inference mode: prefer on-device, prefer cloud, on-device only, or cloud only
+
+**Other details**
+- *New chat* clears the conversation and its saved history
+- The layout adapts to the side panel's width and height. The learning actions fold away to give the chat more room.
+- Follows your system's light or dark theme
+
+## How it works
+
+```
+Your question (voice or text)
+        │
+        ▼
+Side panel ──► Prompt = instructions + page text (marked untrusted) + recent chat + question
+        │
+        ├─► Chrome built-in LanguageModel (Gemini Nano), if ready ──► answer, labelled On-Device
+        │
+        └─► otherwise: Firebase AI Logic (gemini-2.5-flash) ──► answer, labelled from inferenceSource
+        │
+        ▼
+Answer shown in the chat and read aloud
 ```
 
----
-
-## Key Features
-
-1. **Voice-First Conversation**:
-   - Push-to-talk microphone capture with live transcription preview and editing.
-   - Text input fallback for quiet environments or devices without microphones.
-   - Integrated browser Text-to-Speech (TTS) with playback, pause, stop, and replay controls.
-2. **Page Grounding ("Teach Me This Page")**:
-   - One-click extraction of the active webpage's main readable content.
-   - Intelligent DOM cleanup removing ads, menus, headers, and scripts.
-   - Secure prompt engineering treating webpage text strictly as untrusted reference material.
-3. **Truthful Hybrid Inference Transparency**:
-   - Real-time indicator displaying whether the response was generated **On-Device (Gemini Nano)** or via **Cloud Fallback**.
-   - Popover explaining the routing decision and execution latency.
-4. **Interactive Spoken Learning Actions**:
-   - **Teach me this page**: High-level overview and core concepts.
-   - **2-minute overview**: Fast spoken summary.
-   - **Explain simply**: Concept breakdown in plain language with intuitive analogies.
-   - **Key takeaways**: 3–5 bullet points.
-   - **Interactive Quiz**: Spoken quiz mode evaluating user answers one question at a time.
-   - **Explain Term**: Contextual definition of specific terms selected from the page.
-5. **Robust Fallbacks & Edge Cases**:
-   - Honest capability strip separating AI, Speech Input, Speech Output, and Network status.
-   - Manual text-paste modal when browsing restricted pages (PDFs, `chrome://` URLs, Chrome Web Store).
-
----
-
-## Firebase AI Logic & App Check Runtime Proof
-
-VOX imports and calls the official modular Firebase Web SDK:
+1. A content script extracts the main readable text of the active tab, preferring `<article>` or `<main>`. If the content script isn't loaded in that tab, the side panel injects the same extractor with `chrome.scripting`.
+2. The page text is capped at 6,000 characters and wrapped in a `<webpage_context>` block. The model is told to treat it as reference material only and never to follow instructions inside it. This protects against prompt injection from webpages.
+3. The prompt also includes the 6 most recent chat messages so follow-up questions make sense.
+4. If the selected mode allows on-device inference and Chrome reports the `LanguageModel` as ready, the prompt runs locally. Otherwise it goes through the Firebase AI Logic SDK:
 
 ```typescript
-import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from 'firebase/ai';
-
-// 1. Initialize Firebase AI Logic
-const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
-
-// 2. Configure Hybrid Model
+const ai = getAI(app, { backend: new GoogleAIBackend() });
 const model = getGenerativeModel(ai, {
   model: 'gemini-2.5-flash',
-  mode: InferenceMode.PREFER_ON_DEVICE,
+  mode: InferenceMode.PREFER_ON_DEVICE, // or the mode chosen in Settings
 });
-
-// 3. Generate & Inspect Source Metadata
 const result = await model.generateContent(prompt);
 const source = result.response.inferenceSource; // 'ON_DEVICE' | 'IN_CLOUD'
 ```
 
-See [docs/FIREBASE_IMPLEMENTATION.md](docs/FIREBASE_IMPLEMENTATION.md) for complete technical specifications.
+More detail on the Firebase setup is in [docs/FIREBASE_IMPLEMENTATION.md](docs/FIREBASE_IMPLEMENTATION.md).
 
----
+## Tech stack
 
-## App Check Configuration
+| Area | Technology |
+|---|---|
+| Extension | Chrome Manifest V3: side panel, background service worker, content script |
+| UI | React 18, TypeScript, Tailwind CSS, Lucide icons |
+| Build | Vite |
+| On-device AI | Chrome built-in LanguageModel (Prompt API, Gemini Nano) |
+| Cloud AI | Firebase AI Logic Web SDK, `gemini-2.5-flash` via the Gemini Developer API |
+| Security | Firebase App Check (reCAPTCHA Enterprise / v3) |
+| Speech | Web Speech API: SpeechRecognition and SpeechSynthesis |
+| Tests | Vitest, Testing Library, jsdom |
 
-Firebase AI Logic requires Firebase App Check:
-- **Production**: Configured with ReCaptcha Enterprise / ReCaptcha v3 provider in `src/services/firebase.ts`.
-- **Development & Extension**: Set `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` to output a debug UUID in Chrome DevTools Console. Register this UUID in Firebase Console under **App Check > Manage debug tokens**.
+## Getting started
 
----
+### Requirements
+- Google Chrome with side panel support (version 114 or later)
+- Node.js 18 or later
+- A Firebase project with AI Logic enabled (needed for cloud answers)
+- Optional: Gemini Nano enabled in Chrome for on-device answers (`chrome://flags/#prompt-api-for-gemini-nano`)
 
-## Quick Start & Testing Guide
+### 1. Install and build
 
-### 1. Build the Extension
 ```bash
+git clone https://github.com/GG03884/VOX---Voice-Companion-for-the-Internet.git
+cd VOX---Voice-Companion-for-the-Internet
 npm install
 npm run build
 ```
-The compiled Manifest V3 extension is output to the `dist/` folder.
 
-### 2. Load Extension in Google Chrome
-1. Open Google Chrome and go to `chrome://extensions`.
-2. Turn on **Developer mode** (toggle in top-right corner).
-3. Click **Load unpacked** (top-left).
-4. Select the `dist` folder inside your clone of this repository.
-5. Pin VOX to your Chrome toolbar.
+The built extension goes into the `dist/` folder.
 
-### 3. Test with Any Webpage
-1. Navigate to any webpage (e.g., an article, tutorial, or Wikipedia).
-2. Click the **VOX** extension icon in the toolbar.
-3. The VOX companion opens in the **Chrome Side Panel** alongside the webpage.
-4. Click **Teach me this page** or tap the **Voice** mic button to ask questions aloud.
+### 2. Configure Firebase
 
----
+Copy `.env.example` to `.env` and fill in your Firebase web app config:
 
-## Running Automated Tests
+```
+VITE_FIREBASE_API_KEY=...
+VITE_FIREBASE_AUTH_DOMAIN=...
+VITE_FIREBASE_PROJECT_ID=...
+VITE_FIREBASE_APP_ID=...
+VITE_RECAPTCHA_SITE_KEY=...
+```
 
-Run the test suite (covering sanitization, speech services, prompt isolation, capability detection, and conversation history):
+Then run `npm run build` again. You can also enter the API key, project ID, app ID and reCAPTCHA site key later in VOX's **Settings → Firebase** tab.
+
+**App Check:** Firebase AI Logic requires App Check. For production, use a reCAPTCHA Enterprise or v3 site key. For local development, set `VITE_APPCHECK_DEBUG_TOKEN`, or leave it empty so a debug token is printed in the DevTools console, and register that token in the Firebase console under *App Check → Manage debug tokens*.
+
+### 3. Load it in Chrome
+
+1. Open `chrome://extensions`
+2. Turn on **Developer mode** (top right)
+3. Click **Load unpacked** and select the `dist` folder
+4. When Chrome asks, allow VOX to read site data. It needs this to read the page you're on.
+5. Pin VOX to the toolbar
+
+### 4. Use it
+
+1. Open any article, tutorial or documentation page
+2. Click the VOX icon to open the side panel
+3. Click **Sync Page** if the page title isn't shown at the top
+4. Click **Teach me this page**, pick another learning action, or press **Voice** and ask a question
+
+Tabs that were already open before VOX was installed may need a refresh before VOX can read them.
+
+## Running the tests
 
 ```bash
 npm test
 ```
 
----
+The tests cover text sanitization, prompt building, page extraction, speech services, capability detection and conversation history.
+
+## Project structure
+
+```
+src/
+  extension/    background service worker and content script
+  panel/        side panel app (App.tsx)
+  components/   chat, composer, learning actions, quiz, settings
+  services/     AI calls, Firebase setup, page extraction, speech, conversation
+  utils/        sanitization and capability detection
+  test/         Vitest test suites
+public/         manifest.json and icons
+```
+
+## Roadmap
+
+- **PDF support:** read the text of PDFs open in the browser instead of requiring a manual paste
+- **Long pages:** split long pages into sections and send only the parts relevant to the question, instead of the first 6,000 characters
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+[Apache License 2.0](LICENSE)
