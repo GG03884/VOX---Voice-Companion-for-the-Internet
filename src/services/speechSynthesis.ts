@@ -54,8 +54,10 @@ export class SpeechSynthesisService {
       return;
     }
 
-    // Stop any existing utterance first
-    this.stop();
+    // Silently cancel any existing utterance first. Must NOT report 'idle' here:
+    // that would reach the UI after it marked the new text as speaking and
+    // hide the Stop controls while audio is still playing.
+    this.cancelSilently();
 
     if (onStatusChange) {
       this.onStatusChange = onStatusChange;
@@ -82,13 +84,19 @@ export class SpeechSynthesisService {
         }
       }
 
+      // Events from an old (cancelled/replaced) utterance are ignored, so they
+      // can't flip the UI back to idle while the new one is still speaking.
+      const isCurrent = () => this.currentUtterance === utterance;
+
       utterance.onstart = () => {
+        if (!isCurrent()) return;
         this.isSpeaking = true;
         this.isPaused = false;
         this.onStatusChange?.('speaking');
       };
 
       utterance.onend = () => {
+        if (!isCurrent()) return;
         this.isSpeaking = false;
         this.isPaused = false;
         this.currentUtterance = null;
@@ -96,6 +104,7 @@ export class SpeechSynthesisService {
       };
 
       utterance.onerror = (e) => {
+        if (!isCurrent()) return; // 'interrupted'/'canceled' from a replaced utterance
         console.warn('[VOX TTS] SpeechSynthesis error:', e);
         this.isSpeaking = false;
         this.isPaused = false;
@@ -104,16 +113,19 @@ export class SpeechSynthesisService {
       };
 
       utterance.onpause = () => {
+        if (!isCurrent()) return;
         this.isPaused = true;
         this.onStatusChange?.('paused');
       };
 
       utterance.onresume = () => {
+        if (!isCurrent()) return;
         this.isPaused = false;
         this.onStatusChange?.('speaking');
       };
 
       this.currentUtterance = utterance;
+      this.isSpeaking = true; // treat as speaking from the moment it is queued
       this.synth.speak(utterance);
     } catch (err) {
       console.error('[VOX TTS] speak error:', err);
@@ -134,7 +146,12 @@ export class SpeechSynthesisService {
     }
   }
 
-  public stop(): void {
+  /** Cancels audio and resets state without notifying listeners. */
+  private cancelSilently(): void {
+    // Detach first so the cancelled utterance's events are ignored
+    this.currentUtterance = null;
+    this.isSpeaking = false;
+    this.isPaused = false;
     if (this.synth) {
       try {
         this.synth.cancel();
@@ -142,9 +159,11 @@ export class SpeechSynthesisService {
         // Ignore
       }
     }
-    this.isSpeaking = false;
-    this.isPaused = false;
-    this.currentUtterance = null;
+  }
+
+  /** User-initiated stop: cancels audio and reports 'idle'. */
+  public stop(): void {
+    this.cancelSilently();
     this.onStatusChange?.('idle');
   }
 
