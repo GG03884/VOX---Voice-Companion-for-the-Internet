@@ -63,10 +63,10 @@ export const VoiceComposer: React.FC<VoiceComposerProps> = ({
   };
 
   return (
-    <div className="border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur p-3">
+    <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur p-3">
       {/* Error Banner */}
       {errorMessage && (
-        <div className="mb-2 p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-[11px] text-red-600 dark:text-red-300 flex items-start justify-between gap-1">
+        <div className="mb-2 p-2 max-h-24 overflow-y-auto rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-[11px] text-red-600 dark:text-red-300 flex items-start justify-between gap-1">
           <div className="flex items-start gap-1.5 flex-1">
             <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-500" />
             <span>{errorMessage}</span>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { CapabilityStrip } from '../components/CapabilityStrip';
 import { ConversationView } from '../components/ConversationView';
 import { QuickActions } from '../components/QuickActions';
@@ -77,6 +77,19 @@ export const App: React.FC = () => {
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestionData[]>([]);
   const [currentQuizIndex, setCurrentQuizIndex] = useState(0);
   const [isEvaluatingQuiz, setIsEvaluatingQuiz] = useState(false);
+
+  // Learning Actions panel: collapsed automatically once a chat is in progress
+  // (or on short screens) so the conversation gets the space.
+  const [actionsCollapsed, setActionsCollapsed] = useState<boolean>(
+    () => conversationService.getHistory().length > 0 || (typeof window !== 'undefined' && window.innerHeight < 620)
+  );
+  const hadMessagesRef = useRef(messages.length > 0);
+  useEffect(() => {
+    const hasMessages = messages.length > 0;
+    if (hasMessages && !hadMessagesRef.current) setActionsCollapsed(true);   // first message sent
+    if (!hasMessages && hadMessagesRef.current) setActionsCollapsed(false);  // new chat started
+    hadMessagesRef.current = hasMessages;
+  }, [messages.length]);
 
   // Available TTS voices
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -423,7 +436,9 @@ Based on the supplied webpage content, evaluate whether the user's answer is cor
   const isConfigured = isFirebaseConfigured(import.meta.env.VITE_FIREBASE_API_KEY, settings.apiKey);
 
   return (
-    <div className="flex flex-col h-screen max-w-lg mx-auto bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-sans select-none overflow-hidden">
+    // Fills the panel height on any screen. On very short screens (< 460px) the
+    // whole panel scrolls instead of squeezing the chat area to nothing.
+    <div className="flex flex-col h-[100dvh] min-h-[460px] w-full max-w-2xl mx-auto bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-sans select-none overflow-hidden">
       {/* Capability and Status Header */}
       <CapabilityStrip
         capabilities={capabilities}
@@ -442,11 +457,13 @@ Based on the supplied webpage content, evaluate whether the user's answer is cor
         onOpenManualPaste={() => setIsManualPasteOpen(true)}
         isLoading={isGenerating}
         isExtractingPage={isExtractingPage}
+        collapsed={actionsCollapsed}
+        onToggleCollapsed={() => setActionsCollapsed((c) => !c)}
       />
 
       {/* Main Conversation or Quiz Mode */}
       {isQuizActive ? (
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-[160px] overflow-y-auto">
           <QuizView
             questions={quizQuestions}
             currentQuestionIndex={currentQuizIndex}

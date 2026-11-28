@@ -14,8 +14,7 @@
     "<all_urls>"
   ],
   "action": {
-    "default_title": "VOX",
-    "default_popup": "index.html"
+    "default_title": "Open VOX side panel"
   },
   "side_panel": {
     "default_path": "index.html"

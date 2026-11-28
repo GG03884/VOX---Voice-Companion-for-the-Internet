@@ -46,7 +46,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   if (messages.length === 0 && !isGenerating) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+      <div className="flex-1 min-h-[160px] overflow-y-auto flex flex-col items-center justify-center p-4 sm:p-6 text-center">
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-vox-100 to-indigo-100 dark:from-vox-950 dark:to-indigo-950 flex items-center justify-center text-vox-600 dark:text-vox-400 mb-3 shadow-inner">
           <Sparkles className="w-6 h-6 animate-pulse-slow" />
         </div>
@@ -77,7 +77,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-3.5 py-2 space-y-1">
+    <div className="flex-1 min-h-[160px] overflow-y-auto px-3.5 py-2 space-y-1">
       {/* New chat / clear history — pinned to the top so it stays visible while scrolling */}
       {messages.length > 0 && onClearHistory && (
         <div className="sticky top-0 z-10 -mx-3.5 px-3.5 py-1.5 flex justify-end bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-sm">

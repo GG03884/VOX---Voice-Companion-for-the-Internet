@@ -6,7 +6,9 @@ import {
   ListOrdered, 
   HelpCircle, 
   RefreshCw,
-  FileEdit
+  FileEdit,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import type { PageContext } from '../types';
 
@@ -18,6 +20,8 @@ interface QuickActionsProps {
   onOpenManualPaste: () => void;
   isLoading: boolean;
   isExtractingPage: boolean;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 export const QuickActions: React.FC<QuickActionsProps> = ({
@@ -28,6 +32,8 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
   onOpenManualPaste,
   isLoading,
   isExtractingPage,
+  collapsed = false,
+  onToggleCollapsed,
 }) => {
   const [showTermInput, setShowTermInput] = useState(false);
   const [term, setTerm] = useState('');
@@ -42,12 +48,20 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
   };
 
   return (
-    <div className="px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+    <div className="shrink-0 px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
       {/* Top Page Context Bar */}
-      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-        <span className="font-semibold uppercase tracking-wider text-[10px] text-slate-400 dark:text-slate-500">
-          Learning Actions {pageContext ? `(${pageContext.charCount} chars)` : ''}
-        </span>
+      <div className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 ${collapsed ? '' : 'mb-2'}`}>
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          disabled={!onToggleCollapsed}
+          aria-expanded={!collapsed}
+          className="flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-slate-400 dark:text-slate-500 hover:text-vox-600 dark:hover:text-vox-400 transition-colors"
+          title={collapsed ? 'Show learning actions' : 'Hide learning actions to give the chat more room'}
+        >
+          {onToggleCollapsed && (collapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />)}
+          <span>Learning Actions {pageContext ? `(${pageContext.charCount} chars)` : ''}</span>
+        </button>
         <div className="flex items-center gap-1.5">
           <button
             onClick={onRefreshPage}
@@ -70,6 +84,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
         </div>
       </div>
 
+      {!collapsed && (<>
       {/* Prominent Primary Action: Teach Me This Page */}
       <button
         onClick={() => onSelectAction('TEACH_ME')}
@@ -155,6 +170,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
           </form>
         )}
       </div>
+      </>)}
     </div>
   );
 };

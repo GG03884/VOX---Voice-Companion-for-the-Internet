@@ -44,6 +44,8 @@ declare module 'lucide-react' {
   export const ArrowRight: LucideIcon;
   export const Play: LucideIcon;
   export const Pause: LucideIcon;
+  export const ChevronDown: LucideIcon;
+  export const ChevronUp: LucideIcon;
 }
 
 interface ImportMetaEnv {
